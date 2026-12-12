@@ -3,11 +3,11 @@
 A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falcon-512](https://falcon-sign.info) key: post-quantum, with the smallest signature of the lattice schemes. Falcon is not a NIST standard yet (FN-DSA is a draft). Verified onchain by [`solana-falcon512`](https://github.com/blueshift-gg/solana-falcon512).
 
 > [!WARNING]
-> Unaudited, and not deployed. The program ID is a placeholder.
+> Unaudited, and not deployed.
 
 | | |
 |---|---|
-| Program ID | `EziKVYLrMyDsHi8TLtKD6LQEkwAEa8eyCrywGJAL2CfJ` |
+| Program ID | `Fa1con512JSkR6QYzxz7Sm3GVs6ETLwoSyexMSrMcHMb` |
 | Identity | 1,024 bytes: the 897-byte public key, prepared |
 | Signature | 666 bytes: the compressed form, zero-padded |
 | The key signs | `"vector:" \|\| message` |

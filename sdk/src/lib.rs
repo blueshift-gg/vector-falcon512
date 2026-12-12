@@ -13,8 +13,7 @@ use solana_falcon512::{
     FALCON_512_SIGNATURE_LEN,
 };
 
-// A placeholder until the program has its deployment key.
-declare_id!("EziKVYLrMyDsHi8TLtKD6LQEkwAEa8eyCrywGJAL2CfJ");
+declare_id!("Fa1con512JSkR6QYzxz7Sm3GVs6ETLwoSyexMSrMcHMb");
 
 /// Length of the wire public key.
 pub const PUBLIC_KEY_LEN: usize = FALCON_512_PUBKEY_LEN;
