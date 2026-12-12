@@ -16,7 +16,7 @@ A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falc
 | Identity | 1,024 bytes: the 897-byte public key, prepared |
 | Signature | 666 bytes: the compressed form, zero-padded |
 | The key signs | `"vector:" \|\| message` |
-| Compute units | about 180K, with the `Advance`; it varies with the key and signature |
+| Compute units | about 174K, with the `Advance`; it varies with the key and signature |
 
 ## Use it
 
