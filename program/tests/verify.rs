@@ -157,6 +157,11 @@ fn withdraw_via_advance() {
     with_key(|key| key.withdraw_via_advance());
 }
 
+#[test]
+fn refusals() {
+    with_key(|key| key.refusals());
+}
+
 // What the verifier refuses. Rejection of malformed Falcon signatures
 // (encoding, padding, header, norm bound) is tested in `solana-falcon512`
 // itself, against PQClean.
