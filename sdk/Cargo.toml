@@ -1,0 +1,15 @@
+[package]
+name = "solana-vector-falcon512-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Client constants of the Falcon-512 verifier for Vector accounts"
+
+[dependencies]
+pinocchio = { workspace = true }
+solana-address = { workspace = true, features = ["decode"] }
+solana-falcon512 = "0.2.1"
+
+[lints]
+workspace = true

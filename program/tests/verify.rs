@@ -1,0 +1,403 @@
+//! Falcon-512: what every verifier has to support, and the signatures, keys
+//! and transactions that are refused.
+//!
+//! The identity is the prepared form of the 897-byte wire public key, which
+//! is what the account stores.
+
+use mollusk_svm::{
+    program::keyed_account_for_system_program, result::types::TransactionProgramResult, Mollusk,
+};
+use pqcrypto_falcon::falcon512;
+use pqcrypto_traits::sign::{DetachedSignature, PublicKey as _};
+use solana_account::Account;
+use solana_address::Address;
+use solana_instruction::Instruction;
+use solana_program_error::ProgramError;
+use solana_system_interface::instruction::transfer;
+use solana_vector_falcon512_sdk::{prepare, ID as FALCON512, IDENTITY_LEN, SIGNATURE_LEN};
+use solana_vector_sdk::{
+    advance_message, create_advance_instructions, find_vector_pda, signed, AdvanceSigner,
+};
+use solana_vector_testing::{
+    account_len, build_vector_account, load_vector, process_transaction, Key, NONCE,
+};
+
+/// Vector and this verifier, as built.
+fn mollusk() -> Mollusk {
+    let mut mollusk = Mollusk::new(&FALCON512, "../target/deploy/vector_falcon512");
+    load_vector(&mut mollusk);
+    mollusk
+}
+
+/// Sign via PQClean and zero-pad the variable-length detached signature to
+/// the wire-format 666 bytes the verifier expects.
+fn sign(message: &[u8; 32], sk: &falcon512::SecretKey) -> Vec<u8> {
+    let mut signature = falcon512::detached_sign(&signed(message), sk)
+        .as_bytes()
+        .to_vec();
+    assert!(signature.len() <= SIGNATURE_LEN);
+    signature.resize(SIGNATURE_LEN, 0);
+    signature
+}
+
+/// A new key, and the identity of its account.
+fn keypair() -> (falcon512::SecretKey, Vec<u8>) {
+    let (pk, sk) = falcon512::keypair();
+    (
+        sk,
+        prepare(pk.as_bytes().try_into().unwrap()).unwrap().to_vec(),
+    )
+}
+
+/// The scenarios every scheme shares, with a new key.
+fn with_key(run: impl FnOnce(Key)) {
+    let (sk, identity) = keypair();
+    run(Key {
+        name: "falcon512",
+        verifier: &FALCON512,
+        identity: &identity,
+        identity_len: IDENTITY_LEN,
+        sign: &|message| sign(message, &sk),
+        mollusk,
+    });
+}
+
+/// `[verify, advance]` for `identity`, on `message` and carrying `signature`.
+fn advance_ixs(identity: &[u8], message: &[u8; 32], signature: &[u8]) -> [Instruction; 2] {
+    create_advance_instructions(
+        message,
+        &[(AdvanceSigner::new(&FALCON512, identity), signature)],
+        None,
+    )
+    .try_into()
+    .unwrap()
+}
+
+/// `[verify, advance]` for `identity` at `nonce`, signed over the
+/// transaction they make with `post`, and its message.
+fn signed_advance(
+    identity: &[u8],
+    sk: &falcon512::SecretKey,
+    nonce: &[u8; 32],
+    post: &[Instruction],
+) -> ([Instruction; 2], [u8; 32]) {
+    let message = advance_message(
+        &[(AdvanceSigner::new(&FALCON512, identity), *nonce)],
+        &[],
+        post,
+        None,
+        None,
+    );
+    (
+        advance_ixs(identity, &message, &sign(&message, sk)),
+        message,
+    )
+}
+
+#[test]
+fn initialize() {
+    with_key(|key| key.initialize());
+}
+
+/// An account at `NONCE` with nothing to do but advance.
+struct World {
+    mollusk: Mollusk,
+    sk: falcon512::SecretKey,
+    identity: Vec<u8>,
+    vector: Address,
+    account: Account,
+}
+
+impl World {
+    fn new() -> Self {
+        let mut mollusk = mollusk();
+        mollusk.compute_budget.compute_unit_limit = 500_000;
+        let (sk, identity) = keypair();
+        let (vector, _) = find_vector_pda(&FALCON512, &identity);
+        let account = build_vector_account(
+            NONCE,
+            &FALCON512,
+            &identity,
+            mollusk.sysvars.rent.minimum_balance(account_len(&identity)),
+            &identity,
+        );
+        Self {
+            mollusk,
+            sk,
+            identity,
+            vector,
+            account,
+        }
+    }
+
+    /// The transaction fails at instruction `index` with a bad signature,
+    /// and the account is as it was.
+    fn assert_refused(&self, instructions: &[&Instruction], index: usize) {
+        self.assert_fails(
+            instructions,
+            index,
+            ProgramError::MissingRequiredSignature,
+            &[],
+        );
+    }
+
+    fn assert_fails(
+        &self,
+        instructions: &[&Instruction],
+        index: usize,
+        error: ProgramError,
+        others: &[(Address, Account)],
+    ) {
+        let accounts = [&[(self.vector, self.account.clone())], others].concat();
+        let result = process_transaction(&self.mollusk, instructions, &accounts, &[]);
+        assert_eq!(
+            result.program_result,
+            TransactionProgramResult::Failure(index, error)
+        );
+        assert_eq!(result.resulting_accounts, accounts);
+    }
+}
+
+#[test]
+fn advance_empty() {
+    with_key(|key| key.advance_empty());
+}
+
+#[test]
+fn advance_round_trips_spl_mint_authority() {
+    with_key(|key| key.round_trip_spl());
+}
+
+#[test]
+fn close_via_advance() {
+    with_key(|key| key.close_via_advance());
+}
+
+#[test]
+fn withdraw_via_advance() {
+    with_key(|key| key.withdraw_via_advance());
+}
+
+// What the verifier refuses. Rejection of malformed Falcon signatures
+// (encoding, padding, header, norm bound) is tested in `solana-falcon512`
+// itself, against PQClean.
+
+#[test]
+fn verify_refuses_a_signature_of_another_key() {
+    let world = World::new();
+    let message = advance_message(
+        &[(AdvanceSigner::new(&FALCON512, &world.identity), NONCE)],
+        &[],
+        &[],
+        None,
+        None,
+    );
+    let (other, _) = keypair();
+    let [verify, advance] = advance_ixs(&world.identity, &message, &sign(&message, &other));
+    world.assert_refused(&[&verify, &advance], 0);
+}
+
+#[test]
+fn verify_refuses_an_all_zero_signature() {
+    let world = World::new();
+    let message = advance_message(
+        &[(AdvanceSigner::new(&FALCON512, &world.identity), NONCE)],
+        &[],
+        &[],
+        None,
+        None,
+    );
+    let [verify, advance] = advance_ixs(&world.identity, &message, &[0; SIGNATURE_LEN]);
+    world.assert_refused(&[&verify, &advance], 0);
+}
+
+/// Nobody signs what a `Verify` holds, so anyone can change it: a byte
+/// more or less is no longer a signature.
+#[test]
+fn verify_refuses_a_signature_of_another_length() {
+    let world = World::new();
+    let ([verify, advance], _) = signed_advance(&world.identity, &world.sk, &NONCE, &[]);
+    let mut longer = verify.clone();
+    longer.data.push(0);
+    let mut shorter = verify;
+    shorter.data.pop();
+    for verify in [longer, shorter] {
+        world.assert_fails(
+            &[&verify, &advance],
+            0,
+            ProgramError::InvalidInstructionData,
+            &[],
+        );
+    }
+}
+
+/// The key never changes: a `Verify` that carries a next key is refused,
+/// though the key signed the message that covers it.
+#[test]
+fn verify_refuses_a_next_key() {
+    let world = World::new();
+    let (_, next_key) = keypair();
+    let message = advance_message(
+        &[(
+            AdvanceSigner {
+                next_key: &next_key,
+                ..AdvanceSigner::new(&FALCON512, &world.identity)
+            },
+            NONCE,
+        )],
+        &[],
+        &[],
+        None,
+        None,
+    );
+    let [verify, advance] = create_advance_instructions(
+        &message,
+        &[(
+            AdvanceSigner {
+                next_key: &next_key,
+                ..AdvanceSigner::new(&FALCON512, &world.identity)
+            },
+            &sign(&message, &world.sk),
+        )],
+        None,
+    )
+    .try_into()
+    .unwrap();
+    world.assert_fails(
+        &[&verify, &advance],
+        0,
+        ProgramError::InvalidInstructionData,
+        &[],
+    );
+}
+
+/// `Initialize` stores the key as given, so the verifier checks it every
+/// time: an account whose key has a coefficient out of range never verifies.
+#[test]
+fn verify_refuses_an_account_whose_key_is_not_a_key() {
+    let mut world = World::new();
+    let mut identity = world.identity.clone();
+    let last = identity.len() - 2;
+    identity[last..].copy_from_slice(&u16::MAX.to_le_bytes());
+    world.vector = find_vector_pda(&FALCON512, &identity).0;
+    world.account = build_vector_account(NONCE, &FALCON512, &identity, 10_000_000, &identity);
+
+    let ([verify, advance], _) = signed_advance(&identity, &world.sk, &NONCE, &[]);
+    world.assert_fails(
+        &[&verify, &advance],
+        0,
+        ProgramError::InvalidAccountData,
+        &[],
+    );
+}
+
+// What `Advance` refuses. In each of these the verifier says yes to a valid
+// signature: it is the wrong question, and only `Advance` can tell.
+
+/// A `Verify` of another message, which the key signed: as one from a
+/// transaction that failed or expired would be.
+#[test]
+fn advance_refuses_a_verify_of_another_message() {
+    let world = World::new();
+    let old = [7; 32];
+    let [verify, advance] = advance_ixs(&world.identity, &old, &sign(&old, &world.sk));
+    world.assert_refused(&[&verify, &advance], 1);
+}
+
+#[test]
+fn advance_refuses_to_go_without_its_verify() {
+    let world = World::new();
+    let ([_, advance], _) = signed_advance(&world.identity, &world.sk, &NONCE, &[]);
+    world.assert_refused(&[&advance], 0);
+}
+
+/// The account names another verifier than the program that says yes.
+#[test]
+fn advance_refuses_the_verify_of_a_program_the_account_does_not_name() {
+    let mut world = World::new();
+    let verifier = Address::new_unique();
+    world.vector = find_vector_pda(&verifier, &world.identity).0;
+    world.account = build_vector_account(
+        NONCE,
+        &verifier,
+        &world.identity,
+        10_000_000,
+        &world.identity,
+    );
+
+    // The Falcon verifier's `Verify`, on this account.
+    let message = advance_message(
+        &[(AdvanceSigner::new(&verifier, &world.identity), NONCE)],
+        &[],
+        &[],
+        None,
+        None,
+    );
+    let [mut verify, advance] = create_advance_instructions(
+        &message,
+        &[(
+            AdvanceSigner::new(&verifier, &world.identity),
+            &sign(&message, &world.sk),
+        )],
+        None,
+    )
+    .try_into()
+    .unwrap();
+    verify.program_id = FALCON512;
+    world.assert_refused(&[&verify, &advance], 1);
+}
+
+/// Something runs between the `Verify` and the `Advance`.
+#[test]
+fn advance_refuses_a_verify_that_is_not_right_before_it() {
+    let world = World::new();
+    let (system_program, _) = keyed_account_for_system_program();
+    let (from, to) = (Address::new_unique(), Address::new_unique());
+    let between = transfer(&from, &to, 1);
+    let others = [
+        (from, Account::new(1_000_000_000, 0, &system_program)),
+        (to, Account::new(1_000_000_000, 0, &system_program)),
+    ];
+
+    // Signed as it will run, the transfer before the advance.
+    let message = advance_message(
+        &[(AdvanceSigner::new(&FALCON512, &world.identity), NONCE)],
+        std::slice::from_ref(&between),
+        &[],
+        None,
+        None,
+    );
+    let [verify, advance] = advance_ixs(&world.identity, &message, &sign(&message, &world.sk));
+    world.assert_fails(
+        &[&verify, &between, &advance],
+        2,
+        ProgramError::MissingRequiredSignature,
+        &others,
+    );
+}
+
+/// A `Verify` on another account of the same key and verifier.
+#[test]
+fn advance_refuses_a_verify_of_another_account() {
+    let world = World::new();
+    let (_, other) = keypair();
+    let twin_address = find_vector_pda(&FALCON512, &other).0;
+    // The other account holds the same key, which signed this message: the
+    // signature verifies there.
+    let message = advance_message(
+        &[(AdvanceSigner::new(&FALCON512, &world.identity), NONCE)],
+        &[],
+        &[],
+        None,
+        None,
+    );
+    let [mut verify, advance] = advance_ixs(&world.identity, &message, &sign(&message, &world.sk));
+    verify.accounts[0].pubkey = twin_address;
+    let twin = build_vector_account(NONCE, &FALCON512, &other, 10_000_000, &world.identity);
+    world.assert_fails(
+        &[&verify, &advance],
+        1,
+        ProgramError::MissingRequiredSignature,
+        &[(verify.accounts[0].pubkey, twin)],
+    );
+}
