@@ -1,10 +1,5 @@
 # Falcon-512 for Vector
 
-[![mainnet](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/mainnet.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
-[![devnet](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/devnet.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
-[![audit](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/audit.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
-[![formal verification](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/formal-verification.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
-
 A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falcon-512](https://falcon-sign.info) key: post-quantum, with the smallest signature of the lattice schemes. Falcon is not a NIST standard yet (FN-DSA is a draft). Verified onchain by [`solana-falcon512`](https://github.com/blueshift-gg/solana-falcon512).
 
 > [!WARNING]
@@ -70,9 +65,6 @@ idl.json    the IDL, read from the SDK by Codama
 ```sh
 cargo build-sbf --arch v0 --manifest-path program/Cargo.toml
 cargo test --workspace
-
-# The exact bytes that are deployed, in Docker.
-solana-verify build --library-name vector_falcon512
 ```
 
 The tests run this program with Vector's, through Vector's [test harness](https://github.com/blueshift-gg/vector/tree/master/crates/testing).

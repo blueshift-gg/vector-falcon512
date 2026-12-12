@@ -149,7 +149,8 @@ impl World {
         others: &[(Address, Account)],
     ) {
         let accounts = [&[(self.vector, self.account.clone())], others].concat();
-        let result = process_transaction(&self.mollusk, instructions, &accounts, &[]);
+        let result =
+            process_transaction(&self.mollusk, instructions.iter().copied(), &accounts, &[]);
         assert_eq!(
             result.program_result,
             TransactionProgramResult::Failure(index, error)

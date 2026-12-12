@@ -1,5 +1,4 @@
-//! The Falcon-512 verifier for Vector accounts: its address, its lengths, and
-//! the identity of a key.
+//! The SDK of the Falcon-512 verifier for Vector accounts.
 //!
 //! The identity is the public key prepared, so that verifying does not redo
 //! its NTT. A signature is the compressed form, zero-padded to
