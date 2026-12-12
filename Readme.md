@@ -1,5 +1,10 @@
 # Falcon-512 for Vector
 
+[![mainnet](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/mainnet.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
+[![devnet](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/devnet.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
+[![audit](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/audit.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
+[![formal verification](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/blueshift-gg/vector-falcon512/badges/formal-verification.json)](https://github.com/blueshift-gg/vector-falcon512/actions/workflows/badges.yml)
+
 A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falcon-512](https://falcon-sign.info) key: post-quantum, with the smallest signature of the lattice schemes. Falcon is not a NIST standard yet (FN-DSA is a draft). Verified onchain by [`solana-falcon512`](https://github.com/blueshift-gg/solana-falcon512).
 
 > [!WARNING]
@@ -15,39 +20,36 @@ A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falc
 
 ## Use it
 
-The account stores the key with its number-theoretic transform done, which the client computes:
+The account stores the key with its number-theoretic transform done. The SDK does that, and pads the signature:
 
 ```rust
-use solana_vector_falcon512_sdk::{prepare, ID as FALCON512, SIGNATURE_LEN};
+use solana_vector_sdk::{execute, Options};
 
-let identity = prepare(&public_key)?;
-let advance = sign_advance_instructions(
-    AdvanceSigner::new(&FALCON512, &identity),
-    &nonce,
-    |message| {
-        let mut signature = key.sign(&signed(message));
-        signature.resize(SIGNATURE_LEN, 0);
-        signature
-    },
-    &[],
-    &[passthrough],
-    None,
-    None,
-);
+let mut signer = solana_vector_falcon512_sdk::signer(&public_key, |bytes| Ok(key.sign(bytes)))?;
+let executed = execute(
+    &mut [signer.at(nonce)],
+    &fee_payer,
+    &instructions,
+    &Options { valid_until: Some(slot + 150), ..Options::default() },
+)?;
 ```
 
 ```ts
-import { FALCON512, falcon512Identity, signMessageFalcon512 } from "@blueshift-gg/vector/falcon512";
+import { execute } from "@blueshift-gg/vector";
+import { falcon512Signer } from "@blueshift-gg/vector/falcon512";
 
-const advance = signAdvanceInstructions(
-  { verifier: FALCON512, identity: falcon512Identity(keypair.publicKey), nonce },
-  (message) => signMessageFalcon512(keypair, message),
-  [],
-  [passthrough]
-);
+const signer = falcon512Signer(publicKey, (bytes) => falcon512.sign(bytes, secretKey));
+const { instructions } = await execute({
+  signers: [{ signer, nonce }],
+  feePayer,
+  instructions: actions,
+  validUntil: slot + 150,
+});
 ```
 
-`passthrough` is what the account does. Creating an account, and everything else that is the same for every verifier, is in the [Vector Readme](https://github.com/blueshift-gg/vector#use-it).
+The SDK hands your function exactly the bytes the key signs, and never sees the key.
+
+`initialize` creates the account, and everything else that is the same for every verifier is in the [Vector Readme](https://github.com/blueshift-gg/vector#use-it).
 
 ## What it refuses
 
@@ -61,12 +63,16 @@ The tests sign with [PQClean](https://github.com/PQClean/PQClean)'s reference im
 
 ```text
 program/    the verifier: one `verify` function on solana-vector-verifier
-sdk/        solana-vector-falcon512-sdk: its address and lengths, which the program uses too
+sdk/        solana-vector-falcon512-sdk: its address, lengths and signer. The program takes its ID from here
+idl.json    the IDL, read from the SDK by Codama
 ```
 
 ```sh
 cargo build-sbf --arch v0 --manifest-path program/Cargo.toml
 cargo test --workspace
+
+# The exact bytes that are deployed, in Docker.
+solana-verify build --library-name vector_falcon512
 ```
 
 The tests run this program with Vector's, through Vector's [test harness](https://github.com/blueshift-gg/vector/tree/master/crates/testing).

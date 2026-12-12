@@ -14,7 +14,7 @@ use solana_address::Address;
 use solana_instruction::Instruction;
 use solana_program_error::ProgramError;
 use solana_system_interface::instruction::transfer;
-use solana_vector_falcon512_sdk::{prepare, ID as FALCON512, IDENTITY_LEN, SIGNATURE_LEN};
+use solana_vector_falcon512_sdk::{prepare, signer, ID as FALCON512, SIGNATURE_LEN};
 use solana_vector_sdk::{
     advance_message, create_advance_instructions, find_vector_pda, signed, AdvanceSigner,
 };
@@ -51,13 +51,13 @@ fn keypair() -> (falcon512::SecretKey, Vec<u8>) {
 
 /// The scenarios every scheme shares, with a new key.
 fn with_key(run: impl FnOnce(Key)) {
-    let (sk, identity) = keypair();
+    let (pk, sk) = falcon512::keypair();
     run(Key {
         name: "falcon512",
-        verifier: &FALCON512,
-        identity: &identity,
-        identity_len: IDENTITY_LEN,
-        sign: &|message| sign(message, &sk),
+        signer: signer(pk.as_bytes().try_into().unwrap(), |bytes| {
+            Ok(falcon512::detached_sign(bytes, &sk).as_bytes().to_vec())
+        })
+        .unwrap(),
         mollusk,
     });
 }

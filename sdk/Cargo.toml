@@ -4,12 +4,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Client constants of the Falcon-512 verifier for Vector accounts"
+description = "The Falcon-512 verifier for Vector accounts: its address, its lengths and its signer"
+
+[features]
+default = ["client"]
+# The signer. The program builds without it.
+client = ["dep:solana-vector-sdk"]
 
 [dependencies]
 pinocchio = { workspace = true }
 solana-address = { workspace = true, features = ["decode"] }
 solana-falcon512 = "0.2.1"
+solana-vector-sdk = { workspace = true, optional = true }
 
 [lints]
 workspace = true
