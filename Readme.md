@@ -20,7 +20,7 @@ The account stores the key with its number-theoretic transform done. The SDK doe
 ```rust
 use solana_vector_sdk::{execute, Options};
 
-let mut signer = solana_vector_falcon512_sdk::signer(&public_key, |bytes| Ok(key.sign(bytes)))?;
+let mut signer = vector_falcon512::signer(&public_key, |bytes| Ok(key.sign(bytes)))?;
 let executed = execute(
     &mut [signer.at(nonce)],
     &fee_payer,
@@ -58,7 +58,7 @@ The tests sign with [PQClean](https://github.com/PQClean/PQClean)'s reference im
 
 ```text
 program/    the verifier: one `verify` function on solana-vector-verifier
-sdk/        solana-vector-falcon512-sdk: its address, lengths and signer. The program takes its ID from here
+sdk/        vector-falcon512: its address, lengths and signer. The program takes its ID from here
 idl.json    the IDL, read from the SDK by Codama
 ```
 

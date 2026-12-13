@@ -16,7 +16,7 @@ pinocchio::program_entrypoint!(process_instruction);
 pinocchio::no_allocator!();
 pinocchio::nostd_panic_handler!();
 
-pub use solana_vector_falcon512_sdk::ID;
+pub use vector_falcon512::ID;
 
 /// `Verify`, the program's one instruction: see [`solana_vector_verifier::verify`].
 pub fn process_instruction(
