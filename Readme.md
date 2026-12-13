@@ -18,7 +18,7 @@ A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falc
 The account stores the key with its number-theoretic transform done. The SDK does that, and pads the signature:
 
 ```rust
-use solana_vector_sdk::{execute, Options};
+use blueshift_vector_sdk::{execute, Options};
 
 let mut signer = vector_falcon512::signer(&public_key, |bytes| Ok(key.sign(bytes)))?;
 let executed = execute(

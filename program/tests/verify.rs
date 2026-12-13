@@ -4,6 +4,7 @@
 //! The identity is the prepared form of the 897-byte wire public key, which
 //! is what the account stores.
 
+use blueshift_vector_sdk::{execute, find_vector_pda, signed, Options, Prepared, VectorSigner};
 use mollusk_svm::{
     program::keyed_account_for_system_program, result::types::TransactionProgramResult, Mollusk,
 };
@@ -14,7 +15,6 @@ use solana_address::Address;
 use solana_instruction::Instruction;
 use solana_program_error::ProgramError;
 use solana_system_interface::instruction::transfer;
-use solana_vector_sdk::{execute, find_vector_pda, signed, Options, Prepared, VectorSigner};
 use vector_falcon512::{prepare, signer, ID as FALCON512, SIGNATURE_LEN};
 use vector_testing::{
     account_len, build_vector_account, load_vector, process_transaction, unsigned, Key, NONCE,
