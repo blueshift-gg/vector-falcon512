@@ -12,7 +12,7 @@ use solana_falcon512::{
     FALCON_512_SIGNATURE_LEN,
 };
 #[cfg(feature = "client")]
-use vector_sdk::{signed, SignError, VectorSigner};
+use vector_signer::{signed, SignError, VectorSigner};
 
 #[cfg(feature = "idl")]
 codama::codama_program!(name = "vector-falcon512");
@@ -33,7 +33,7 @@ pub fn prepare(wire: &[u8; PUBLIC_KEY_LEN]) -> Result<[u8; IDENTITY_LEN], Progra
     Ok(*key.try_prepare_pubkey()?.as_bytes())
 }
 
-/// The signer of a wire public key, for everything in `vector-sdk`.
+/// The signer of a wire public key, for everything in `vector-signer`.
 /// `sign` signs the bytes it is given: the compressed detached signature,
 /// which this pads.
 #[cfg(feature = "client")]
@@ -52,7 +52,7 @@ pub fn signer<'a>(
     }))
 }
 
-/// The instruction, as the IDL has it: `vector_sdk::execute` builds it.
+/// The instruction, as the IDL has it: `vector_signer::execute` builds it.
 #[allow(dead_code)]
 #[cfg_attr(feature = "idl", derive(codama::CodamaInstructions))]
 #[repr(u8)]

@@ -3242,7 +3242,7 @@ dependencies = [
  "pinocchio",
  "solana-address 2.9.0",
  "solana-falcon512",
- "vector-sdk",
+ "vector-signer",
 ]
 
 [[package]]
@@ -3260,28 +3260,36 @@ dependencies = [
  "solana-program-error",
  "solana-system-interface",
  "vector-falcon512",
- "vector-sdk",
+ "vector-interface",
+ "vector-signer",
  "vector-testing",
- "vector-verifier",
 ]
 
 [[package]]
-name = "vector-sdk"
+name = "vector-interface"
 version = "0.2.0-rc.1"
-source = "git+https://github.com/blueshift-gg/vector?rev=28911123a7aed09f3cdce5e3b7ea8e273dbfca44#28911123a7aed09f3cdce5e3b7ea8e273dbfca44"
+source = "git+https://github.com/blueshift-gg/vector?rev=8502d2fda0e2c7cd68dac7ab8b73340265418bb8#8502d2fda0e2c7cd68dac7ab8b73340265418bb8"
+dependencies = [
+ "pinocchio",
+]
+
+[[package]]
+name = "vector-signer"
+version = "0.2.0-rc.1"
+source = "git+https://github.com/blueshift-gg/vector?rev=8502d2fda0e2c7cd68dac7ab8b73340265418bb8#8502d2fda0e2c7cd68dac7ab8b73340265418bb8"
 dependencies = [
  "pinocchio",
  "sha2 0.10.9",
  "solana-address 2.9.0",
  "solana-instruction 3.5.1",
  "solana-instructions-sysvar 3.0.0",
- "vector-verifier",
+ "vector-interface",
 ]
 
 [[package]]
 name = "vector-testing"
 version = "0.2.0-rc.1"
-source = "git+https://github.com/blueshift-gg/vector?rev=28911123a7aed09f3cdce5e3b7ea8e273dbfca44#28911123a7aed09f3cdce5e3b7ea8e273dbfca44"
+source = "git+https://github.com/blueshift-gg/vector?rev=8502d2fda0e2c7cd68dac7ab8b73340265418bb8#8502d2fda0e2c7cd68dac7ab8b73340265418bb8"
 dependencies = [
  "mollusk-svm",
  "mollusk-svm-programs-token",
@@ -3293,15 +3301,7 @@ dependencies = [
  "solana-program-option",
  "solana-program-pack",
  "spl-token-interface",
- "vector-sdk",
-]
-
-[[package]]
-name = "vector-verifier"
-version = "0.2.0-rc.1"
-source = "git+https://github.com/blueshift-gg/vector?rev=28911123a7aed09f3cdce5e3b7ea8e273dbfca44#28911123a7aed09f3cdce5e3b7ea8e273dbfca44"
-dependencies = [
- "pinocchio",
+ "vector-signer",
 ]
 
 [[package]]

@@ -18,7 +18,7 @@ A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falc
 The account stores the key with its number-theoretic transform done. The SDK does that, and pads the signature:
 
 ```rust
-use vector_sdk::{execute, Options};
+use vector_signer::{execute, Options};
 
 let mut signer = vector_falcon512::signer(&public_key, |bytes| Ok(key.sign(bytes)))?;
 let executed = execute(
@@ -57,7 +57,7 @@ The tests sign with [PQClean](https://github.com/PQClean/PQClean)'s reference im
 ## This repository
 
 ```text
-program/    the verifier: one `verify` function on vector-verifier
+program/    the verifier: one `verify` function on vector-interface
 sdk/        vector-falcon512: its address, lengths and signer. The program takes its ID from here
 idl.json    the IDL, read from the SDK by Codama
 ```
