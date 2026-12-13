@@ -57,7 +57,7 @@ The tests sign with [PQClean](https://github.com/PQClean/PQClean)'s reference im
 ## This repository
 
 ```text
-program/    the verifier: one `verify` function on solana-vector-verifier
+program/    the verifier: one `verify` function on vector-verifier
 sdk/        vector-falcon512: its address, lengths and signer. The program takes its ID from here
 idl.json    the IDL, read from the SDK by Codama
 ```

@@ -1,4 +1,4 @@
-//! The Falcon-512 verifier for Vector accounts. See [`solana_vector_verifier`].
+//! The Falcon-512 verifier for Vector accounts. See [`vector_verifier`].
 //!
 //! The identity is the prepared public key: the 897-byte wire key with its
 //! NTT done, so that verifying does not redo it. The account stores it as
@@ -9,7 +9,7 @@
 
 use pinocchio::{error::ProgramError, AccountView, Address, ProgramResult};
 use solana_falcon512::{Falcon512PreparedPubkey, Falcon512Signature};
-use solana_vector_verifier::{signed, Entry};
+use vector_verifier::{signed, Entry};
 
 pinocchio::program_entrypoint!(process_instruction);
 // Nothing allocates: every buffer is on the stack. An allocation panics.
@@ -18,13 +18,13 @@ pinocchio::nostd_panic_handler!();
 
 pub use vector_falcon512::ID;
 
-/// `Verify`, the program's one instruction: see [`solana_vector_verifier::verify`].
+/// `Verify`, the program's one instruction: see [`vector_verifier::verify`].
 pub fn process_instruction(
     _program_id: &Address,
     accounts: &mut [AccountView],
     instruction_data: &[u8],
 ) -> ProgramResult {
-    solana_vector_verifier::verify(accounts, instruction_data, verify)
+    vector_verifier::verify(accounts, instruction_data, verify)
 }
 
 /// Check that the key `identity` signed `entry`'s message.

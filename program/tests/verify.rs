@@ -15,10 +15,10 @@ use solana_instruction::Instruction;
 use solana_program_error::ProgramError;
 use solana_system_interface::instruction::transfer;
 use solana_vector_sdk::{execute, find_vector_pda, signed, Options, Prepared, VectorSigner};
-use solana_vector_testing::{
+use vector_falcon512::{prepare, signer, ID as FALCON512, SIGNATURE_LEN};
+use vector_testing::{
     account_len, build_vector_account, load_vector, process_transaction, unsigned, Key, NONCE,
 };
-use vector_falcon512::{prepare, signer, ID as FALCON512, SIGNATURE_LEN};
 
 /// Vector and this verifier, as built.
 fn mollusk() -> Mollusk {
