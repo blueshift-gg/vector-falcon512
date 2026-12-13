@@ -5,14 +5,14 @@
 //! [`SIGNATURE_LEN`], over `"vector:" || message`.
 #![cfg_attr(not(feature = "client"), no_std)]
 
-#[cfg(feature = "client")]
-use blueshift_vector_sdk::{signed, SignError, VectorSigner};
 use pinocchio::error::ProgramError;
 use solana_address::declare_id;
 use solana_falcon512::{
     Falcon512Pubkey, FALCON_512_PREPARED_PUBKEY_LEN, FALCON_512_PUBKEY_LEN,
     FALCON_512_SIGNATURE_LEN,
 };
+#[cfg(feature = "client")]
+use vector_sdk::{signed, SignError, VectorSigner};
 
 #[cfg(feature = "idl")]
 codama::codama_program!(name = "vector-falcon512");
@@ -33,7 +33,7 @@ pub fn prepare(wire: &[u8; PUBLIC_KEY_LEN]) -> Result<[u8; IDENTITY_LEN], Progra
     Ok(*key.try_prepare_pubkey()?.as_bytes())
 }
 
-/// The signer of a wire public key, for everything in `blueshift-vector-sdk`.
+/// The signer of a wire public key, for everything in `vector-sdk`.
 /// `sign` signs the bytes it is given: the compressed detached signature,
 /// which this pads.
 #[cfg(feature = "client")]
@@ -52,7 +52,7 @@ pub fn signer<'a>(
     }))
 }
 
-/// The instruction, as the IDL has it: `blueshift_vector_sdk::execute` builds it.
+/// The instruction, as the IDL has it: `vector_sdk::execute` builds it.
 #[allow(dead_code)]
 #[cfg_attr(feature = "idl", derive(codama::CodamaInstructions))]
 #[repr(u8)]

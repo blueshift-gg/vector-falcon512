@@ -9,13 +9,13 @@ description = "The Falcon-512 verifier for Vector accounts: its address, its len
 [features]
 default = ["client"]
 # The signer. The program builds without it.
-client = ["dep:blueshift-vector-sdk"]
+client = ["dep:vector-sdk"]
 
 [dependencies]
-blueshift-vector-sdk = { workspace = true, optional = true }
 pinocchio = { workspace = true }
 solana-address = { workspace = true, features = ["decode"] }
 solana-falcon512 = "0.2.1"
+vector-sdk = { workspace = true, optional = true }
 
 [lints]
 workspace = true
