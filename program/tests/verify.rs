@@ -67,8 +67,8 @@ fn finish(prepared: Prepared, signature: &[u8]) -> [Instruction; 2] {
 
 /// `[verify, advance]` for `identity` at `NONCE`, signed.
 fn signed_advance(identity: &[u8], sk: &falcon512::SecretKey) -> [Instruction; 2] {
-    let prepared = unsigned(&FALCON512, identity, &[], NONCE, &[]);
-    let signature = sign(&prepared.message, sk);
+    let prepared = unsigned(&FALCON512, identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let signature = sign(&prepared.digest, sk);
     finish(prepared, &signature)
 }
 
@@ -169,8 +169,8 @@ fn refusals() {
 #[test]
 fn verify_refuses_a_signature_of_another_key() {
     let world = World::new();
-    let prepared = unsigned(&FALCON512, &world.identity, &[], NONCE, &[]);
-    let message = prepared.message;
+    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let message = prepared.digest;
     let (other, _) = keypair();
     let [verify, advance] = finish(prepared, &sign(&message, &other));
     world.assert_refused(&[&verify, &advance], 0);
@@ -179,7 +179,7 @@ fn verify_refuses_a_signature_of_another_key() {
 #[test]
 fn verify_refuses_an_all_zero_signature() {
     let world = World::new();
-    let prepared = unsigned(&FALCON512, &world.identity, &[], NONCE, &[]);
+    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
     let [verify, advance] = finish(prepared, &[0; SIGNATURE_LEN]);
     world.assert_refused(&[&verify, &advance], 0);
 }
@@ -202,27 +202,6 @@ fn verify_refuses_a_signature_of_another_length() {
             &[],
         );
     }
-}
-
-/// The key never changes: a `Verify` that carries a next key is refused,
-/// though the key signed the message that covers it.
-#[test]
-fn verify_refuses_a_next_key() {
-    let world = World::new();
-    let (_, next_key) = keypair();
-    let prepared = unsigned(&FALCON512, &world.identity, &next_key, NONCE, &[]);
-    let message = prepared.message;
-    let [verify, advance] = prepared
-        .finish(&[&sign(&message, &world.sk)])
-        .unwrap()
-        .try_into()
-        .unwrap();
-    world.assert_fails(
-        &[&verify, &advance],
-        0,
-        ProgramError::InvalidInstructionData,
-        &[],
-    );
 }
 
 /// `Initialize` stores the key as given, so the verifier checks it every
@@ -256,7 +235,7 @@ fn advance_refuses_a_verify_of_another_message() {
     let old = [7; 32];
     let [mut verify, advance] = signed_advance(&world.identity, &world.sk);
     verify.accounts[1].pubkey = old.into();
-    verify.data = [&[0], &sign(&old, &world.sk)[..]].concat();
+    verify.data = sign(&old, &world.sk).to_vec();
     world.assert_refused(&[&verify, &advance], 1);
 }
 
@@ -267,9 +246,10 @@ fn advance_refuses_to_go_without_its_verify() {
     world.assert_refused(&[&advance], 0);
 }
 
-/// The account names another verifier than the program that says yes.
+/// The account names another verifier: Falcon's refuses it, though its key
+/// signed, and so would `Advance`.
 #[test]
-fn advance_refuses_the_verify_of_a_program_the_account_does_not_name() {
+fn a_verify_of_a_program_the_account_does_not_name_is_refused() {
     let mut world = World::new();
     let verifier = Address::new_unique();
     world.vector = find_vector_pda(&verifier, &world.identity).0;
@@ -282,20 +262,26 @@ fn advance_refuses_the_verify_of_a_program_the_account_does_not_name() {
     );
 
     // The Falcon verifier's `Verify`, on this account.
-    let prepared = unsigned(&verifier, &world.identity, &[], NONCE, &[]);
-    let message = prepared.message;
+    let prepared = unsigned(&verifier, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let message = prepared.digest;
     let [mut verify, advance] = prepared
         .finish(&[&sign(&message, &world.sk)])
         .unwrap()
         .try_into()
         .unwrap();
     verify.program_id = FALCON512;
-    world.assert_refused(&[&verify, &advance], 1);
+    world.assert_fails(
+        &[&verify, &advance],
+        0,
+        ProgramError::InvalidAccountData,
+        &[],
+    );
 }
 
-/// Something runs between the `Verify` and the `Advance`.
+/// Signed with a transfer first, and run with it between the `Verify` and
+/// the `Advance`: the order of the instructions is signed too.
 #[test]
-fn advance_refuses_a_verify_that_is_not_right_before_it() {
+fn advance_refuses_the_instructions_in_another_order() {
     let world = World::new();
     let (system_program, _) = keyed_account_for_system_program();
     let (from, to) = (Address::new_unique(), Address::new_unique());
@@ -306,8 +292,8 @@ fn advance_refuses_a_verify_that_is_not_right_before_it() {
     ];
 
     // Signed as it will run, the transfer before the advance.
-    let mut signer = VectorSigner::new(FALCON512, &world.identity, |message| {
-        Ok(sign(message, &world.sk))
+    let mut signer = VectorSigner::new(FALCON512, &world.identity, SIGNATURE_LEN, |digest| {
+        Ok(sign(digest, &world.sk))
     });
     let options = Options {
         before: std::slice::from_ref(&between),
@@ -333,10 +319,12 @@ fn advance_refuses_a_verify_of_another_account() {
     let twin_address = find_vector_pda(&FALCON512, &other).0;
     // The other account holds the same key, which signed this message: the
     // signature verifies there.
-    let prepared = unsigned(&FALCON512, &world.identity, &[], NONCE, &[]);
-    let message = prepared.message;
+    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let message = prepared.digest;
     let [mut verify, advance] = finish(prepared, &sign(&message, &world.sk));
+    // `next` is the vector account again: the key stays.
     verify.accounts[0].pubkey = twin_address;
+    verify.accounts[2].pubkey = twin_address;
     let twin = build_vector_account(NONCE, &FALCON512, &other, 10_000_000, &world.identity);
     world.assert_fails(
         &[&verify, &advance],

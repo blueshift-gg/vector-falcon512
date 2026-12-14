@@ -2,7 +2,7 @@
 //!
 //! The identity is the public key prepared, so that verifying does not redo
 //! its NTT. A signature is the compressed form, zero-padded to
-//! [`SIGNATURE_LEN`], over `"vector:" || message`.
+//! [`SIGNATURE_LEN`], over `"vector:" || digest`.
 #![cfg_attr(not(feature = "client"), no_std)]
 
 use pinocchio::error::ProgramError;
@@ -42,31 +42,37 @@ pub fn signer<'a>(
     mut sign: impl FnMut(&[u8]) -> Result<Vec<u8>, SignError> + 'a,
 ) -> Result<VectorSigner<'a>, ProgramError> {
     let identity = prepare(public_key)?;
-    Ok(VectorSigner::new(ID, &identity, move |message| {
-        let mut signature = sign(&signed(message))?;
-        if signature.len() > SIGNATURE_LEN {
-            return Err("the signature is longer than the verifier reads".into());
-        }
-        signature.resize(SIGNATURE_LEN, 0);
-        Ok(signature)
-    }))
+    Ok(VectorSigner::new(
+        ID,
+        &identity,
+        SIGNATURE_LEN,
+        move |digest| {
+            let mut signature = sign(&signed(digest))?;
+            if signature.len() > SIGNATURE_LEN {
+                return Err("the signature is longer than the verifier reads".into());
+            }
+            signature.resize(SIGNATURE_LEN, 0);
+            Ok(signature)
+        },
+    ))
 }
 
-/// The instruction, as the IDL has it: `vector_signer::execute` builds it.
+/// `Verify`, the program's one instruction, as the IDL has it:
+/// `vector_signer::execute` builds it. Check that the account's key signed
+/// `digest`. Vector's `Advance`, later in the transaction, checks that the
+/// digest is that transaction. The data is the signature alone.
 #[allow(dead_code)]
-#[cfg_attr(feature = "idl", derive(codama::CodamaInstructions))]
-#[repr(u8)]
-enum Instruction {
-    /// Check that the account's key signed `message`. Vector's `Advance`, later
-    /// in the transaction, checks that the message is that transaction.
-    #[cfg_attr(
-        feature = "idl",
-        codama(account(name = "vector", docs = "The vector account, which stores the key")),
-        codama(account(
-            name = "message",
-            docs = "The message, as an address: no account is there"
-        ))
-    )]
-    Verify { signature: [u8; 666] } = 0,
+#[cfg_attr(
+    feature = "idl",
+    derive(codama::CodamaInstruction),
+    codama(account(name = "vector", docs = "The vector account, which stores the key")),
+    codama(account(
+        name = "digest",
+        docs = "The digest, as an address: no account is there"
+    )),
+    codama(account(name = "next", docs = "The vector account again: the key stays"))
+)]
+struct Verify {
+    signature: [u8; 666],
 }
-const _: () = assert!(size_of::<Instruction>() == 1 + SIGNATURE_LEN);
+const _: () = assert!(size_of::<Verify>() == SIGNATURE_LEN);
