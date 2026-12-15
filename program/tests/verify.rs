@@ -322,9 +322,7 @@ fn advance_refuses_a_verify_of_another_account() {
     let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
     let message = prepared.digest;
     let [mut verify, advance] = finish(prepared, &sign(&message, &world.sk));
-    // `next` is the vector account again: the key stays.
     verify.accounts[0].pubkey = twin_address;
-    verify.accounts[2].pubkey = twin_address;
     let twin = build_vector_account(NONCE, &FALCON512, &other, 10_000_000, &world.identity);
     world.assert_fails(
         &[&verify, &advance],

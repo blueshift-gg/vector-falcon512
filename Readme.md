@@ -11,7 +11,7 @@ A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falc
 | Identity | 1,024 bytes: the 897-byte public key, prepared |
 | Signature | 666 bytes: the compressed form, zero-padded |
 | The key signs | `"vector:" \|\| message` |
-| Compute units | about 174K, with the `Advance`; it varies with the key and signature |
+| Compute units | about 175K, with the `Advance`; it varies with the key and signature |
 
 ## Use it
 
@@ -50,7 +50,7 @@ The SDK hands your function exactly the bytes the key signs, and never sees the 
 
 Nothing checks the prepared key when the account is created. `Verify` refuses one with a coefficient out of range, every time, so a wrong one only strands the account of whoever registered it. It can't check that a key came from real key generation.
 
-It refuses a next key: a Falcon account keeps its key.
+It has no account of its own, so it refuses a `Verify` with any account after the digest.
 
 The tests sign with [PQClean](https://github.com/PQClean/PQClean)'s reference implementation.
 
