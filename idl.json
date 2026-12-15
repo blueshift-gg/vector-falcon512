@@ -28,7 +28,11 @@
             "isSigner": false,
             "docs": [
               "The digest, as an address: no account is there"
-            ]
+            ],
+            "display": {
+              "kind": "instructionAccountDisplayNode",
+              "skip": "always"
+            }
           }
         ],
         "arguments": [
@@ -48,7 +52,12 @@
               }
             }
           }
-        ]
+        ],
+        "display": {
+          "kind": "instructionDisplayNode",
+          "intent": "Verify Falcon-512 signature",
+          "interpolatedIntent": "Verify Falcon-512 signature by vector ${accounts.vector}"
+        }
       }
     ]
   }
