@@ -14,10 +14,13 @@ use solana_address::Address;
 use solana_instruction::Instruction;
 use solana_program_error::ProgramError;
 use solana_system_interface::instruction::transfer;
-use vector_falcon512::{prepare, signer, ID as FALCON512, SIGNATURE_LEN};
-use vector_signer::{execute, find_vector_pda, signed, Options, Prepared, VectorSigner};
+use vector_falcon512::{prepare, Falcon512, ID as FALCON512, SIGNATURE_LEN};
+use vector_signer::{
+    execute, find_vector_pda, signed, Account as Vector, Options, Prepared, SignError,
+};
 use vector_testing::{
-    account_len, build_vector_account, load_vector, process_transaction, unsigned, Key, NONCE,
+    account_len, build_vector_account, load_vector, process_transaction, unsigned, AnyKey, Scheme,
+    NONCE,
 };
 
 /// Vector and this verifier, as built.
@@ -48,16 +51,16 @@ fn keypair() -> (falcon512::SecretKey, Vec<u8>) {
 }
 
 /// The scenarios every scheme shares, with a new key.
-fn with_key(run: impl FnOnce(Key)) {
+fn scheme() -> Scheme<'static, Falcon512, impl FnMut(&[u8]) -> Result<Vec<u8>, SignError>> {
     let (pk, sk) = falcon512::keypair();
-    run(Key {
+    let wire: &[u8; 897] = pk.as_bytes().try_into().unwrap();
+    Scheme {
         name: "falcon512",
-        signer: signer(pk.as_bytes().try_into().unwrap(), |bytes| {
-            Ok(falcon512::detached_sign(bytes, &sk).as_bytes().to_vec())
-        })
-        .unwrap(),
+        key: Falcon512::try_from(wire).unwrap(),
+        update: (),
+        sign: move |message: &[u8]| Ok(falcon512::detached_sign(message, &sk).as_bytes().to_vec()),
         mollusk,
-    });
+    }
 }
 
 /// `[verify, advance]`, carrying `signature`.
@@ -74,7 +77,7 @@ fn signed_advance(identity: &[u8], sk: &falcon512::SecretKey) -> [Instruction; 2
 
 #[test]
 fn initialize() {
-    with_key(|key| key.initialize());
+    scheme().initialize();
 }
 
 /// An account at `NONCE` with nothing to do but advance.
@@ -139,27 +142,33 @@ impl World {
 
 #[test]
 fn advance_empty() {
-    with_key(|key| key.advance_empty());
+    scheme().advance_empty();
+}
+
+/// A client generated from `idl.json` builds the `Verify` the SDK builds.
+#[test]
+fn the_idl_is_the_verify_the_sdk_builds() {
+    scheme().verify_is_the_idls(include_str!("../../idl.json"));
 }
 
 #[test]
 fn advance_round_trips_spl_mint_authority() {
-    with_key(|key| key.round_trip_spl());
+    scheme().round_trip_spl();
 }
 
 #[test]
 fn close_via_advance() {
-    with_key(|key| key.close_via_advance());
+    scheme().close_via_advance();
 }
 
 #[test]
 fn withdraw_via_advance() {
-    with_key(|key| key.withdraw_via_advance());
+    scheme().withdraw_via_advance();
 }
 
 #[test]
 fn refusals() {
-    with_key(|key| key.refusals());
+    scheme().refusals();
 }
 
 // What the verifier refuses. Rejection of malformed Falcon signatures
@@ -292,14 +301,22 @@ fn advance_refuses_the_instructions_in_another_order() {
     ];
 
     // Signed as it will run, the transfer before the advance.
-    let mut signer = VectorSigner::new(FALCON512, &world.identity, SIGNATURE_LEN, |digest| {
-        Ok(sign(digest, &world.sk))
-    });
+    let key = AnyKey {
+        verifier: FALCON512,
+        identity: world.identity.clone(),
+        identity_len: world.identity.len(),
+        signature_len: SIGNATURE_LEN,
+        mutable_len: 0,
+    };
+    // `AnyKey`'s message is the digest itself.
+    let approval = Vector::new(key)
+        .at(NONCE, vec![])
+        .sign_with(|digest| Ok(sign(digest.try_into()?, &world.sk)));
     let options = Options {
         before: std::slice::from_ref(&between),
         ..Options::default()
     };
-    let executed = execute(&mut [signer.at(NONCE)], &from, &[], &options).unwrap();
+    let executed = execute(&mut [approval], &from, &[], &options).unwrap();
     let [between, verify, advance] = &executed.instructions[..] else {
         panic!("the transfer, a Verify and the advance");
     };
@@ -329,5 +346,47 @@ fn advance_refuses_a_verify_of_another_account() {
         1,
         ProgramError::MissingRequiredSignature,
         &[(verify.accounts[0].pubkey, twin)],
+    );
+}
+
+/// An answer that is not the compressed form, an empty one say, is refused
+/// before it is padded into a signature: nothing that follows it signs.
+#[test]
+fn an_answer_that_is_no_signature_is_refused_before_the_next_key_signs() {
+    let key = scheme().key;
+    for answer in [vec![], vec![0x39; 41], vec![0; 100]] {
+        let approval = Vector::new(key.clone()).at(NONCE, ());
+        let signing = approval.sign_with(move |_| Ok(answer.clone()));
+        let Err(refused) = execute(
+            &mut [signing],
+            &Address::new_unique(),
+            &[],
+            &Options::default(),
+        ) else {
+            panic!("an answer that is no signature went in");
+        };
+        assert!(
+            refused.to_string().contains("not a compressed"),
+            "{refused}"
+        );
+    }
+}
+
+/// `fixtures/sdk.json`: what the TypeScript package builds for the same key,
+/// byte for byte. `VECTOR_WRITE_FIXTURES=1` writes it anew.
+#[test]
+fn the_typescript_sdk_builds_what_this_one_does() {
+    vector_testing::sdk_fixture(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../fixtures/sdk.json"),
+        |public| Falcon512::try_from(<&[u8; 897]>::try_from(public).unwrap()).unwrap(),
+        (),
+        "null",
+        || {
+            let (pk, sk) = falcon512::keypair();
+            let sign = move |message: &[u8]| {
+                Ok(falcon512::detached_sign(message, &sk).as_bytes().to_vec())
+            };
+            (pk.as_bytes().to_vec(), Box::new(sign))
+        },
     );
 }

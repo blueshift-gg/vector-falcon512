@@ -18,11 +18,12 @@ A [Vector](https://github.com/blueshift-gg/vector) account controlled by a [Falc
 The account stores the key with its number-theoretic transform done. The SDK does that, and pads the signature:
 
 ```rust
-use vector_signer::{execute, Options};
+use vector_falcon512::Falcon512;
+use vector_signer::{execute, Account, Options};
 
-let mut signer = vector_falcon512::signer(&public_key, |bytes| Ok(key.sign(bytes)))?;
+let account = Account::new(Falcon512::try_from(&public_key)?);
 let executed = execute(
-    &mut [signer.at(nonce)],
+    &mut [account.at(nonce, ()).sign_with(|message| Ok(key.sign(message)))],
     &fee_payer,
     &instructions,
     &Options { valid_until: Some(slot + 150), ..Options::default() },
@@ -30,12 +31,12 @@ let executed = execute(
 ```
 
 ```ts
-import { execute } from "@blueshift-gg/vector";
-import { falcon512Signer } from "@blueshift-gg/vector/falcon512";
+import { execute, vector } from "@blueshift-gg/vector";
+import { falcon512 } from "@blueshift-gg/vector-falcon512";
 
-const signer = falcon512Signer(publicKey, (bytes) => falcon512.sign(bytes, secretKey));
+const account = vector(falcon512(publicKey));
 const { instructions } = await execute({
-  signers: [{ signer, nonce }],
+  signers: [{ ...account.at(nonce), sign: (message) => falcon.sign(message, secretKey) }],
   feePayer,
   instructions: actions,
   validUntil: slot + 150,
@@ -44,7 +45,7 @@ const { instructions } = await execute({
 
 The SDK hands your function exactly the bytes the key signs, and never sees the key.
 
-`initialize` creates the account, and everything else that is the same for every verifier is in the [Vector Readme](https://github.com/blueshift-gg/vector#use-it).
+`account.initialize` creates the account, and everything else that is the same for every verifier is in the [Vector Readme](https://github.com/blueshift-gg/vector#use-it).
 
 ## What it refuses
 
@@ -58,7 +59,8 @@ The tests sign with [PQClean](https://github.com/PQClean/PQClean)'s reference im
 
 ```text
 program/    the verifier: one `verify` function on vector-interface
-sdk/        vector-falcon512: its address, lengths and signer. The program takes its ID from here
+sdk/        vector-falcon512: its address, lengths and key. The program takes its ID from here
+sdk/ts/     @blueshift-gg/vector-falcon512: the same key in TypeScript, checked against the Rust one by fixtures/sdk.json
 idl.json    the IDL, read from the SDK by Codama
 ```
 
