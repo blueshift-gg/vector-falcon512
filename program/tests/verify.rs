@@ -67,7 +67,7 @@ fn finish(prepared: Prepared, signature: &[u8]) -> [Instruction; 2] {
 
 /// `[verify, advance]` for `identity` at `NONCE`, signed.
 fn signed_advance(identity: &[u8], sk: &falcon512::SecretKey) -> [Instruction; 2] {
-    let prepared = unsigned(&FALCON512, identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let prepared = unsigned(&FALCON512, identity, SIGNATURE_LEN, &[], NONCE, &[]);
     let signature = sign(&prepared.digest, sk);
     finish(prepared, &signature)
 }
@@ -169,7 +169,7 @@ fn refusals() {
 #[test]
 fn verify_refuses_a_signature_of_another_key() {
     let world = World::new();
-    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, &[], NONCE, &[]);
     let message = prepared.digest;
     let (other, _) = keypair();
     let [verify, advance] = finish(prepared, &sign(&message, &other));
@@ -179,7 +179,7 @@ fn verify_refuses_a_signature_of_another_key() {
 #[test]
 fn verify_refuses_an_all_zero_signature() {
     let world = World::new();
-    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, &[], NONCE, &[]);
     let [verify, advance] = finish(prepared, &[0; SIGNATURE_LEN]);
     world.assert_refused(&[&verify, &advance], 0);
 }
@@ -235,7 +235,7 @@ fn advance_refuses_a_verify_of_another_message() {
     let old = [7; 32];
     let [mut verify, advance] = signed_advance(&world.identity, &world.sk);
     verify.accounts[1].pubkey = old.into();
-    verify.data = sign(&old, &world.sk).to_vec();
+    verify.data = [&[0, 0][..], &sign(&old, &world.sk)].concat();
     world.assert_refused(&[&verify, &advance], 1);
 }
 
@@ -262,7 +262,7 @@ fn a_verify_of_a_program_the_account_does_not_name_is_refused() {
     );
 
     // The Falcon verifier's `Verify`, on this account.
-    let prepared = unsigned(&verifier, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let prepared = unsigned(&verifier, &world.identity, SIGNATURE_LEN, &[], NONCE, &[]);
     let message = prepared.digest;
     let [mut verify, advance] = prepared
         .finish(&[&sign(&message, &world.sk)])
@@ -319,7 +319,7 @@ fn advance_refuses_a_verify_of_another_account() {
     let twin_address = find_vector_pda(&FALCON512, &other).0;
     // The other account holds the same key, which signed this message: the
     // signature verifies there.
-    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, None, NONCE, &[]);
+    let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, &[], NONCE, &[]);
     let message = prepared.digest;
     let [mut verify, advance] = finish(prepared, &sign(&message, &world.sk));
     verify.accounts[0].pubkey = twin_address;
