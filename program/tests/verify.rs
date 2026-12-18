@@ -244,7 +244,7 @@ fn advance_refuses_a_verify_of_another_message() {
     let old = [7; 32];
     let [mut verify, advance] = signed_advance(&world.identity, &world.sk);
     verify.accounts[1].pubkey = old.into();
-    verify.data = [&[0, 0][..], &sign(&old, &world.sk)].concat();
+    verify.data = sign(&old, &world.sk).to_vec();
     world.assert_refused(&[&verify, &advance], 1);
 }
 
@@ -306,7 +306,7 @@ fn advance_refuses_the_instructions_in_another_order() {
         identity: world.identity.clone(),
         identity_len: world.identity.len(),
         signature_len: SIGNATURE_LEN,
-        mutable_len: 0,
+        state_len: 0,
     };
     // `AnyKey`'s message is the digest itself.
     let approval = Vector::new(key)
