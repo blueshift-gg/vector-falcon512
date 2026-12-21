@@ -385,3 +385,58 @@ fn the_typescript_sdk_builds_what_this_one_does() {
         },
     );
 }
+
+/// Upper bound on `Verify` + `Advance` compute units for an empty advance.
+///
+/// The Readme reports about 175K CUs; verification is bimodal around ~170.6K
+/// and ~180.4K CUs depending on whether SHAKE256 hash-to-point rejection
+/// sampling needs an extra Keccak permutation. 200,000 CUs matches Solana's
+/// default single-instruction budget and leaves headroom for the rare extra
+/// permutation while catching real compute regressions in CI.
+const ADVANCE_CU_CEILING: u64 = 200_000;
+
+/// `Verify` + `Advance` stays under the compute-unit ceiling across distinct
+/// keys and messages.
+#[test]
+fn advance_stays_within_cu_ceiling() {
+    let mut consumed = Vec::with_capacity(16);
+    for i in 1u8..=16 {
+        let mut world = World::new();
+        let nonce = [i; 32];
+        world.account = build_vector_account(
+            nonce,
+            &FALCON512,
+            &world.identity,
+            world
+                .mollusk
+                .sysvars
+                .rent
+                .minimum_balance(account_len(&world.identity)),
+            &world.identity,
+        );
+        let prepared = unsigned(&FALCON512, &world.identity, SIGNATURE_LEN, &[], nonce, &[]);
+        let signature = sign(&prepared.digest, &world.sk);
+        let transaction = finish(prepared, &signature);
+        let result = process_transaction(
+            &world.mollusk,
+            &transaction,
+            &[(world.vector, world.account.clone())],
+            &[],
+        );
+        assert_eq!(result.program_result, TransactionProgramResult::Success);
+        assert!(
+            result.compute_units_consumed <= ADVANCE_CU_CEILING,
+            "falcon512 advance sample {i} consumed {} CUs, exceeding ceiling {ADVANCE_CU_CEILING}",
+            result.compute_units_consumed,
+        );
+        consumed.push(result.compute_units_consumed);
+    }
+    consumed.sort_unstable();
+    println!(
+        "falcon512 advance CU ceiling check (n={}): min={} p50={} max={} ceiling={ADVANCE_CU_CEILING}",
+        consumed.len(),
+        consumed[0],
+        consumed[consumed.len() / 2],
+        consumed[consumed.len() - 1],
+    );
+}
