@@ -1,0 +1,17 @@
+{
+  "name": "Vector Falcon-512",
+  "logo": "",
+  "description": "Falcon-512 verifier for Vector accounts",
+  "project_url": "https://github.com/blueshift-gg/vector-falcon512",
+  "contacts": [],
+  "policy": "",
+  "preferred_languages": [
+    "en"
+  ],
+  "source_code": "https://github.com/blueshift-gg/vector-falcon512",
+  "source_release": "v0.1.0-rc.2",
+  "source_revision": "043574ddd9aab4e9991016e4ed83a421b25f628a",
+  "auditors": [],
+  "sdk": "https://github.com/blueshift-gg/vector-falcon512/tree/master/sdk",
+  "version": "0.1.0-rc.2"
+}
