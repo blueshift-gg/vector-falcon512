@@ -6,7 +6,7 @@
     "kind": "programNode",
     "name": "vectorFalcon512",
     "publicKey": "Fa1con512JSkR6QYzxz7Sm3GVs6ETLwoSyexMSrMcHMb",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "instructions": [
       {
         "kind": "instructionNode",

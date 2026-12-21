@@ -19,8 +19,8 @@ use vector_signer::{
     execute, find_vector_pda, signed, Account as Vector, Options, Prepared, SignError,
 };
 use vector_testing::{
-    account_len, build_vector_account, load_vector, process_transaction, unsigned, AnyKey, Scheme,
-    NONCE,
+    account_len, build_vector_account, load_vector, outer_signer, process_transaction, unsigned,
+    AnyKey, Scheme, NEVER_EXPIRES, NONCE,
 };
 
 /// Vector and this verifier, as built.
@@ -293,7 +293,7 @@ fn a_verify_of_a_program_the_account_does_not_name_is_refused() {
 fn advance_refuses_the_instructions_in_another_order() {
     let world = World::new();
     let (system_program, _) = keyed_account_for_system_program();
-    let (from, to) = (Address::new_unique(), Address::new_unique());
+    let (from, to) = (outer_signer(), Address::new_unique());
     let between = transfer(&from, &to, 1);
     let others = [
         (from, Account::new(1_000_000_000, 0, &system_program)),
@@ -314,7 +314,7 @@ fn advance_refuses_the_instructions_in_another_order() {
         .sign_with(|digest| Ok(sign(digest.try_into()?, &world.sk)));
     let options = Options {
         before: std::slice::from_ref(&between),
-        ..Options::default()
+        ..NEVER_EXPIRES
     };
     let executed = execute(&mut [approval], &from, &[], &options).unwrap();
     let [between, verify, advance] = &executed.instructions[..] else {
@@ -357,12 +357,7 @@ fn an_answer_that_is_no_signature_is_refused_before_the_next_key_signs() {
     for answer in [vec![], vec![0x39; 41], vec![0; 100]] {
         let approval = Vector::new(key.clone()).at(NONCE, ());
         let signing = approval.sign_with(move |_| Ok(answer.clone()));
-        let Err(refused) = execute(
-            &mut [signing],
-            &Address::new_unique(),
-            &[],
-            &Options::default(),
-        ) else {
+        let Err(refused) = execute(&mut [signing], &outer_signer(), &[], &NEVER_EXPIRES) else {
             panic!("an answer that is no signature went in");
         };
         assert!(

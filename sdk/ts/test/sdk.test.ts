@@ -18,6 +18,8 @@ const json = (ix: TransactionInstruction) => ({
 });
 const feePayer = new PublicKey(fixture.feePayer);
 const nonce = bytes(fixture.nonce);
+/** The fixture never expires. */
+const validUntil = 2n ** 64n - 1n;
 
 test("the key, its account and a signed transaction are the Rust SDK's", () => {
   const key = falcon512(bytes(fixture.publicKey));
@@ -37,7 +39,7 @@ test("the key, its account and a signed transaction are the Rust SDK's", () => {
   const account = vector(key);
   expect(account.address.toBase58()).toBe(fixture.address);
   expect(account.initialize(feePayer).map(json)).toEqual(fixture.initialize);
-  const prepared = prepare({ signers: [account.at(nonce, ...([] as const))], feePayer, instructions: [] });
+  const prepared = prepare({ signers: [account.at(nonce, ...([] as const))], feePayer, instructions: [], validUntil });
   expect(hex(prepared.digest)).toBe(fixture.digest);
   expect(hex(prepared.messages[0])).toBe(fixture.message);
   expect(prepared.finish([bytes(fixture.signature)]).map(json)).toEqual(fixture.instructions);
@@ -46,7 +48,7 @@ test("the key, its account and a signed transaction are the Rust SDK's", () => {
 test("an answer that is not a compressed signature is refused before it is padded", () => {
   const account = vector(falcon512(bytes(fixture.publicKey)));
   for (const answer of [new Uint8Array(), new Uint8Array(100), bytes(fixture.signature).fill(0x39).subarray(0, 41)]) {
-    const prepared = prepare({ signers: [account.at(nonce)], feePayer, instructions: [] });
+    const prepared = prepare({ signers: [account.at(nonce)], feePayer, instructions: [], validUntil });
     expect(() => prepared.finish([answer])).toThrow("Not a compressed Falcon-512 signature");
   }
 });
